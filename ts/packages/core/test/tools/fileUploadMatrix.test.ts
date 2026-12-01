@@ -28,6 +28,13 @@ import {
 } from '../../src/errors/FileModifierErrors';
 import { getDefaultUploadDir } from '../../src/utils/fileDirs';
 
+// URL uploads go through the SSRF guard, which resolves the host before `fetch`
+// is reached. Resolve test hosts to a public address so the URL case runs
+// without DNS (sandboxed CI, offline machines), as fileUtils.test.ts does.
+vi.mock('node:dns/promises', () => ({
+  lookup: vi.fn().mockResolvedValue([{ address: '93.184.216.34', family: 4 }]),
+}));
+
 // Mock network-bound helpers so we can assert inputs without hitting the API.
 vi.mock('../../src/utils/fileUtils.node', async importOriginal => {
   const actual = await importOriginal<typeof import('../../src/utils/fileUtils.node')>();
