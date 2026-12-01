@@ -1,4 +1,5 @@
 import type { RefsOf } from '../context';
+import { expandLeadingInlineFlags } from './inline-flags';
 import { createPatternMatcher, patternMatches, type PatternMatcher } from './linear-pattern';
 
 /**
@@ -94,6 +95,10 @@ export class SchemaPatternRegExp extends RegExp {
  * No `u` flag is passed: existing tool schemas rely on identity escapes that
  * Unicode mode refuses, and the goal here is to fail on defects, not to
  * tighten which patterns are accepted.
+ *
+ * A leading Python-style `(?i)` / `(?s)` group is rewritten into an equivalent
+ * ECMAScript pattern first (see {@link expandLeadingInlineFlags}). The length
+ * cap and every error report use the pattern as written.
  */
 export const compilePattern = (
   keyword: 'pattern' | 'patternProperties',
@@ -112,14 +117,15 @@ export const compilePattern = (
     );
   }
 
+  const source = expandLeadingInlineFlags(pattern);
   try {
-    new RegExp(pattern);
+    new RegExp(source);
   } catch (cause) {
     const detail = cause instanceof Error ? cause.message : String(cause);
     throw new InvalidPatternError(keyword, pattern, path, 'syntax', detail, { cause });
   }
 
-  const matcher = createPatternMatcher(pattern);
+  const matcher = createPatternMatcher(source);
   if (keyword === 'patternProperties' && matcher.kind !== 'linear') {
     throw new InvalidPatternError(
       keyword,
@@ -129,5 +135,5 @@ export const compilePattern = (
       'patternProperties keys must not use lookaround or backreferences'
     );
   }
-  return new SchemaPatternRegExp(pattern, matcher);
+  return new SchemaPatternRegExp(source, matcher);
 };
