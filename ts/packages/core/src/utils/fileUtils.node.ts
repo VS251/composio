@@ -158,13 +158,24 @@ const readFileContent = async (
       throw new Error('File system operations are not supported in this runtime environment');
     }
     const content = platform.readFileSync(filePath);
+    const mimeType = getMimeTypeFromFileName(filePath);
+    // Read the extension from the file name only: splitting the whole path put
+    // directory names into the upload name (#5052). A leading dot (`.prettierrc`)
+    // marks a hidden file, not an extension. Without one, fall back to the MIME
+    // type, as the URL branch does.
+    const baseName = platform.basename(filePath);
+    const dot = baseName.lastIndexOf('.');
+    const extension =
+      dot > 0 && dot < baseName.length - 1
+        ? baseName.slice(dot + 1)
+        : getExtensionFromMimeType(mimeType);
     return {
-      fileName: generateTimestampedFilename(filePath.split('.').pop() || 'txt'),
+      fileName: generateTimestampedFilename(extension),
       content:
         content instanceof Uint8Array
           ? uint8ArrayToBase64(content)
           : uint8ArrayToBase64(new TextEncoder().encode(content)),
-      mimeType: getMimeTypeFromFileName(filePath),
+      mimeType,
     };
   } catch (error) {
     throw new Error(`Error reading file at ${filePath}: ${describeThrown(error)}`);
